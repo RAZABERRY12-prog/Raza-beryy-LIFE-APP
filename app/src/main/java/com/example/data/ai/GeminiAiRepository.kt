@@ -1,0 +1,417 @@
+package com.example.data.ai
+
+import android.graphics.Bitmap
+import android.util.Log
+import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.Schema
+import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ThinkingLevel
+import com.google.firebase.ai.type.content
+import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
+
+private const val TAG = "GeminiAiRepo"
+private const val PRIMARY_TIMEOUT_MS = 25_000L
+private const val FALLBACK_TIMEOUT_MS = 35_000L
+
+private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
+private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
+private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
+    "unavailable",
+    "overloaded",
+    "high demand",
+    "resource exhausted",
+    "resource_exhausted",
+    "quota",
+    "rate limit",
+    "too many requests",
+    "deadline exceeded"
+)
+
+data class ParsedTimetableItem(
+    val name: String,
+    val code: String,
+    val scheduleDays: String,
+    val startTime: String,
+    val endTime: String,
+    val examDate: String,
+    val difficulty: Int
+)
+
+data class AiMentorProposal(
+    val id: String,
+    val title: String,
+    val category: String,
+    val rationale: String,
+    val actionHint: String
+)
+
+data class AiMentorResponse(
+    val factsUsed: List<String>,
+    val assumptions: List<String>,
+    val reasoning: String,
+    val proposals: List<AiMentorProposal>
+)
+
+data class AiResolutionSuggestion(
+    val title: String,
+    val category: String,
+    val why: String,
+    val targetOutcome: String,
+    val weeklyAction: String
+)
+
+class GeminiAiRepository {
+
+    private val timetableSchema = Schema.obj(
+        properties = mapOf(
+            "items" to Schema.array(
+                items = Schema.obj(
+                    properties = mapOf(
+                        "name" to Schema.string("Subject or exam name"),
+                        "code" to Schema.string("Course code if present"),
+                        "scheduleDays" to Schema.string("Days e.g. Mon, Wed, Fri"),
+                        "startTime" to Schema.string("HH:mm start time"),
+                        "endTime" to Schema.string("HH:mm end time"),
+                        "examDate" to Schema.string("YYYY-MM-DD exam date or empty"),
+                        "difficulty" to Schema.integer("1 to 5 difficulty")
+                    )
+                )
+            )
+        )
+    )
+
+    private val mentorSchema = Schema.obj(
+        properties = mapOf(
+            "factsUsed" to Schema.array(Schema.string(), "Recorded user facts strictly observed"),
+            "assumptions" to Schema.array(Schema.string(), "Explicit assumptions separated from facts"),
+            "reasoning" to Schema.string("Calm, grounded reasoning without hype"),
+            "proposals" to Schema.array(
+                items = Schema.obj(
+                    properties = mapOf(
+                        "title" to Schema.string(),
+                        "category" to Schema.string(),
+                        "rationale" to Schema.string(),
+                        "actionHint" to Schema.string()
+                    )
+                )
+            )
+        )
+    )
+
+    private val resolutionSchema = Schema.obj(
+        properties = mapOf(
+            "suggestions" to Schema.array(
+                items = Schema.obj(
+                    properties = mapOf(
+                        "title" to Schema.string(),
+                        "category" to Schema.string(),
+                        "why" to Schema.string(),
+                        "targetOutcome" to Schema.string(),
+                        "weeklyAction" to Schema.string()
+                    )
+                )
+            )
+        )
+    )
+
+    private fun jsonConfig(schema: Schema, level: ThinkingLevel) = generationConfig {
+        responseMimeType = "application/json"
+        responseSchema = schema
+        maxOutputTokens = 4096
+        thinkingConfig = thinkingConfig {
+            thinkingLevel = level
+        }
+    }
+
+    private fun textConfig(level: ThinkingLevel) = generationConfig {
+        maxOutputTokens = 2048
+        thinkingConfig = thinkingConfig {
+            thinkingLevel = level
+        }
+    }
+
+    private val primaryTimetableModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-4-hydrogen",
+            generationConfig = jsonConfig(timetableSchema, ThinkingLevel.LOW)
+        )
+    }
+
+    private val fallbackTimetableModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = jsonConfig(timetableSchema, ThinkingLevel.MINIMAL)
+        )
+    }
+
+    private val primaryMentorModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-4-hydrogen",
+            generationConfig = jsonConfig(mentorSchema, ThinkingLevel.LOW)
+        )
+    }
+
+    private val fallbackMentorModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = jsonConfig(mentorSchema, ThinkingLevel.MINIMAL)
+        )
+    }
+
+    private val primaryResolutionModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-4-hydrogen",
+            generationConfig = jsonConfig(resolutionSchema, ThinkingLevel.LOW)
+        )
+    }
+
+    private val fallbackResolutionModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = jsonConfig(resolutionSchema, ThinkingLevel.MINIMAL)
+        )
+    }
+
+    private val primaryTextModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-4-hydrogen",
+            generationConfig = textConfig(ThinkingLevel.LOW)
+        )
+    }
+
+    private val fallbackTextModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = textConfig(ThinkingLevel.MINIMAL)
+        )
+    }
+
+    private fun isTransientAiFailure(e: Exception): Boolean {
+        if (e is RequestTimeoutException || e is QuotaExceededException) return true
+        if (e is ServerException) {
+            val message = e.message.orEmpty().lowercase()
+            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
+                return false
+            }
+            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
+                TRANSIENT_SERVER_ERROR_PHRASES.any { it in message }
+        }
+        return false
+    }
+
+    private suspend fun <T> runWithFallback(
+        primary: GenerativeModel,
+        fallback: GenerativeModel,
+        block: suspend (GenerativeModel) -> T
+    ): T {
+        try {
+            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; failing over", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e)) throw e
+            Log.w(TAG, "Primary model transient error; failing over", e)
+        }
+        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
+    }
+
+    suspend fun parseTimetable(
+        rawText: String?,
+        bitmap: Bitmap?,
+        inlineBytes: ByteArray?,
+        inlineMimeType: String?,
+        targetDate: String
+    ): Result<List<ParsedTimetableItem>> {
+        return try {
+            val promptContent = content {
+                text(
+                    "Extract every college class, lab, and exam from this timetable input. " +
+                        "Target date context selected by user is $targetDate (preserve exact exam dates in YYYY-MM-DD, " +
+                        "or assign targetDate if a single-day schedule is provided without explicit dates). " +
+                        "Estimate difficulty 1-5 honestly."
+                )
+                if (!rawText.isNullOrBlank()) {
+                    text("Raw file text:\n$rawText")
+                }
+                if (bitmap != null) {
+                    image(bitmap)
+                } else if (inlineBytes != null && inlineMimeType != null && inlineBytes.size < 18 * 1024 * 1024) {
+                    inlineData(inlineBytes, inlineMimeType)
+                }
+            }
+            val jsonStr = runWithFallback(primaryTimetableModel, fallbackTimetableModel) { model ->
+                val sb = StringBuilder()
+                model.generateContentStream(promptContent).collect { chunk ->
+                    sb.append(chunk.text.orEmpty())
+                }
+                sb.toString()
+            }
+            val obj = JSONObject(jsonStr)
+            val arr = obj.optJSONArray("items") ?: org.json.JSONArray()
+            val list = (0 until arr.length()).map { i ->
+                val item = arr.getJSONObject(i)
+                ParsedTimetableItem(
+                    name = item.optString("name", "Course"),
+                    code = item.optString("code", ""),
+                    scheduleDays = item.optString("scheduleDays", "Mon, Wed, Fri"),
+                    startTime = item.optString("startTime", "09:00"),
+                    endTime = item.optString("endTime", "10:00"),
+                    examDate = item.optString("examDate", targetDate),
+                    difficulty = item.optInt("difficulty", 3).coerceIn(1, 5)
+                )
+            }
+            Result.success(list)
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Timetable parsing timed out", e)
+            Result.failure(Exception("AI timetable parsing timed out. Please try again."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Timetable parsing failed", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun askGroundedMentor(
+        recordedSummary: String,
+        question: String
+    ): Result<AiMentorResponse> {
+        return try {
+            val prompt = """
+                You are the grounded AI Mentor for RAZABERRY LIFEOS.
+                STRICT SAFETY RULES:
+                1. Use ONLY the recorded user data below. Never invent facts or metrics.
+                2. Separate observed Facts from Assumptions clearly.
+                3. Explain calm, practical reasoning with ZERO hype or hustle-culture pressure.
+                4. Never suggest sleep loss (<7.5h), punitive exercise, or >4.5h weekend work.
+                5. Put actionable schedule/goal changes into `proposals` requiring explicit user Accept/Edit/Reject.
+
+                RECORDED USER DATA:
+                $recordedSummary
+
+                USER QUESTION:
+                $question
+            """.trimIndent()
+
+            val jsonStr = runWithFallback(primaryMentorModel, fallbackMentorModel) { model ->
+                val sb = StringBuilder()
+                model.generateContentStream(prompt).collect { chunk ->
+                    sb.append(chunk.text.orEmpty())
+                }
+                sb.toString()
+            }
+            val obj = JSONObject(jsonStr)
+            val facts = obj.optJSONArray("factsUsed")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
+            val assumptions = obj.optJSONArray("assumptions")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
+            val reasoning = obj.optString("reasoning", "")
+            val proposalsArr = obj.optJSONArray("proposals") ?: org.json.JSONArray()
+            val proposals = (0 until proposalsArr.length()).map { idx ->
+                val p = proposalsArr.getJSONObject(idx)
+                AiMentorProposal(
+                    id = "prop_${System.currentTimeMillis()}_$idx",
+                    title = p.optString("title", "Suggested Adjustment"),
+                    category = p.optString("category", "Schedule"),
+                    rationale = p.optString("rationale", ""),
+                    actionHint = p.optString("actionHint", "")
+                )
+            }
+            Result.success(AiMentorResponse(facts, assumptions, reasoning, proposals))
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "AI Mentor timed out", e)
+            Result.failure(Exception("AI Mentor timed out. Please try again."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "AI Mentor failed", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun suggestAnnualResolutions(
+        targetYear: Int,
+        recordedContext: String
+    ): Result<List<AiResolutionSuggestion>> {
+        return try {
+            val prompt = """
+                Analyze this user's recorded goals, habits, and unfinished items and propose 3 realistic, concrete SMART resolution drafts for $targetYear.
+                Keep suggestions grounded in recorded data only, realistic alongside college hours, and never auto-added.
+                Recorded context:
+                $recordedContext
+            """.trimIndent()
+            val jsonStr = runWithFallback(primaryResolutionModel, fallbackResolutionModel) { model ->
+                val sb = StringBuilder()
+                model.generateContentStream(prompt).collect { chunk ->
+                    sb.append(chunk.text.orEmpty())
+                }
+                sb.toString()
+            }
+            val obj = JSONObject(jsonStr)
+            val arr = obj.optJSONArray("suggestions") ?: org.json.JSONArray()
+            val items = (0 until arr.length()).map { i ->
+                val item = arr.getJSONObject(i)
+                AiResolutionSuggestion(
+                    title = item.optString("title", ""),
+                    category = item.optString("category", "Academics"),
+                    why = item.optString("why", ""),
+                    targetOutcome = item.optString("targetOutcome", ""),
+                    weeklyAction = item.optString("weeklyAction", "")
+                )
+            }
+            Result.success(items)
+        } catch (e: TimeoutCancellationException) {
+            Result.failure(Exception("Resolution suggestions timed out. Please try again."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Resolution suggestions failed", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun optimizeHerComfortPlan(
+        cycleDay: Int,
+        phase: String,
+        cramps: Int,
+        energy: Int,
+        currentSummary: String
+    ): Result<String> {
+        return try {
+            val prompt = """
+                The user voluntarily requested an optional, cycle-aware day adjustment suggestion inside RAZABERRY HER.
+                Rules: Not medical advice. Never diagnose. User's actual reported condition (cramps=$cramps/5, energy=$energy/5) overrides generic cycle day $cycleDay ($phase).
+                Never postpone exams/deadlines automatically. Suggest gentle +15-20m recovery buffers or lighter workout options if uncomfortable, or normal plan if energetic.
+                Current blocks: $currentSummary
+                Respond concisely in 3-4 clear bullet points for user confirmation.
+            """.trimIndent()
+            val result = runWithFallback(primaryTextModel, fallbackTextModel) { model ->
+                val sb = StringBuilder()
+                model.generateContentStream(prompt).collect { chunk ->
+                    sb.append(chunk.text.orEmpty())
+                }
+                sb.toString()
+            }
+            Result.success(result.ifBlank { "Keep normal schedule or add 15m recovery buffers between study blocks." })
+        } catch (e: TimeoutCancellationException) {
+            Result.failure(Exception("AI optimization timed out. Please try again."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Her comfort optimization failed", e)
+            Result.failure(e)
+        }
+    }
+}

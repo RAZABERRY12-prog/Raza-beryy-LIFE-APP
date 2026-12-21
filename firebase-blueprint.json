@@ -1,0 +1,428 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Owner-only LIFEOS workspace profile, onboarding preferences, lifestyle timings, fitness preferences, academic baseline, gender preference, and XP/streak summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "razaberryId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "age": { "type": "integer" },
+        "ageBracket": { "type": "string", "enum": ["UNDER_18", "ADULT_18_PLUS"] },
+        "collegeCourse": { "type": "string" },
+        "academicYear": { "type": "string" },
+        "fitnessLevel": { "type": "string", "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+        "gender": { "type": "string", "enum": ["MALE", "FEMALE", "NON_BINARY", "PREFER_NOT_TO_SAY"] },
+        "wakeTimeMinutes": { "type": "integer" },
+        "bedTimeMinutes": { "type": "integer" },
+        "collegeStartMinutes": { "type": "integer" },
+        "collegeEndMinutes": { "type": "integer" },
+        "commuteMinutesEachWay": { "type": "integer" },
+        "workoutStartMinutes": { "type": "integer" },
+        "workoutDurationMinutes": { "type": "integer" },
+        "workoutLocation": { "type": "string", "enum": ["HOME", "GYM", "BOTH"] },
+        "dietType": { "type": "string", "enum": ["VEG", "NON_VEG", "EGG"] },
+        "templateMode": { "type": "string", "enum": ["AI", "PREMADE", "CUSTOM"] },
+        "darkTheme": { "type": "boolean" },
+        "onboardingComplete": { "type": "boolean" },
+        "xpTotal": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "razaberryId", "displayName", "gender", "createdAt", "updatedAt"]
+    },
+    "ScheduleBlock": {
+      "title": "ScheduleBlock",
+      "description": "Individual daily schedule block (17 A-to-Z blocks + injected academic/shared items).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "tier": { "type": "string", "enum": ["MUST", "SHOULD", "OPT"] },
+        "startMinutes": { "type": "integer" },
+        "endMinutes": { "type": "integer" },
+        "doneMeans": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "DONE", "SKIPPED", "PAUSED"] },
+        "xpAwarded": { "type": "integer" },
+        "recoveryNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "title", "category", "tier", "startMinutes", "endMinutes", "status", "createdAt", "updatedAt"]
+    },
+    "DayLog": {
+      "title": "DayLog",
+      "description": "Daily score computation record, operational mode, reflection (1 Small Win + 1 Tiny Leak), and planned pause state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "mode": { "type": "string", "enum": ["STANDARD", "MINIMUM", "HIGH_PERFORMANCE"] },
+        "mustDone": { "type": "integer" },
+        "mustTotal": { "type": "integer" },
+        "shouldDone": { "type": "integer" },
+        "shouldTotal": { "type": "integer" },
+        "optDone": { "type": "integer" },
+        "optTotal": { "type": "integer" },
+        "minDayCompleted": { "type": "boolean" },
+        "pausedDay": { "type": "boolean" },
+        "pauseReason": { "type": "string" },
+        "computedScore": { "type": "number" },
+        "validDay": { "type": "boolean" },
+        "xpEarned": { "type": "integer" },
+        "smallWin": { "type": "string" },
+        "tinyLeak": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "mode", "createdAt", "updatedAt"]
+    },
+    "AcademicSubject": {
+      "title": "AcademicSubject",
+      "description": "Parsed or entered college subject, class timing, and exam schedule.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "scheduleDays": { "type": "string" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "examDate": { "type": "string" },
+        "difficulty": { "type": "integer" },
+        "confirmed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    },
+    "RevisionItem": {
+      "title": "RevisionItem",
+      "description": "SM-2/Leitner spaced-review queue item and error notebook entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "topic": { "type": "string" },
+        "lastScore": { "type": "integer" },
+        "intervalDays": { "type": "integer" },
+        "nextReviewDate": { "type": "string" },
+        "errorCategory": { "type": "string" },
+        "errorNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subjectName", "topic", "intervalDays", "nextReviewDate", "createdAt", "updatedAt"]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "Completed workout session or baseline retest log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "splitName": { "type": "string" },
+        "focus": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "rpe": { "type": "integer" },
+        "deloadWeek": { "type": "boolean" },
+        "exercisesSummary": { "type": "string" },
+        "xpAwarded": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "splitName", "focus", "durationMinutes", "rpe", "createdAt", "updatedAt"]
+    },
+    "HaradaCell": {
+      "title": "HaradaCell",
+      "description": "Harada Open Window 64 cell and 30-day check matrix state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "pillarIndex": { "type": "integer" },
+        "cellIndex": { "type": "integer" },
+        "title": { "type": "string" },
+        "fallback2Min": { "type": "string" },
+        "dimension": { "type": "string" },
+        "checksSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "pillarIndex", "cellIndex", "title", "createdAt", "updatedAt"]
+    },
+    "AnnualResolution": {
+      "title": "AnnualResolution",
+      "description": "Year-isolated SMART resolution card with milestones and AI proposal status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "year": { "type": "integer" },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "why": { "type": "string" },
+        "baseline": { "type": "string" },
+        "targetOutcome": { "type": "string" },
+        "deadline": { "type": "string" },
+        "monthlyMilestones": { "type": "string" },
+        "weeklyActions": { "type": "string" },
+        "progressPercent": { "type": "integer" },
+        "priority": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "COMPLETED", "DRAFT_AI", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "year", "category", "title", "status", "createdAt", "updatedAt"]
+    },
+    "SkillEvidence": {
+      "title": "SkillEvidence",
+      "description": "Verified evidence record for the 12 dimensions and 5 evidence tiers (A/P/Ap/C/M).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dimension": { "type": "string" },
+        "skillName": { "type": "string" },
+        "tier": { "type": "string", "enum": ["A", "P", "Ap", "C", "M"] },
+        "level": { "type": "integer" },
+        "provisional": { "type": "boolean" },
+        "description": { "type": "string" },
+        "recordedDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dimension", "skillName", "tier", "level", "recordedDate", "createdAt", "updatedAt"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Private journal, character Qs, ethical dilemma, reading log, speaking rubric, fintech/JTBD experiment, or worksheet record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "entryType": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "date": { "type": "string" },
+        "score": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "entryType", "title", "date", "createdAt", "updatedAt"]
+    },
+    "HerRecord": {
+      "title": "HerRecord",
+      "description": "Strictly private, isolated RAZABERRY HER menstrual/wellness record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "recordType": { "type": "string", "enum": ["PROFILE", "PERIOD_LOG", "WELLNESS_LOG", "PREFS"] },
+        "date": { "type": "string" },
+        "endDate": { "type": "string" },
+        "cycleLength": { "type": "integer" },
+        "periodDuration": { "type": "integer" },
+        "flowLevel": { "type": "string" },
+        "cramps": { "type": "integer" },
+        "energy": { "type": "integer" },
+        "mood": { "type": "string" },
+        "stress": { "type": "integer" },
+        "sleepQuality": { "type": "integer" },
+        "exerciseComfort": { "type": "string" },
+        "symptoms": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "recordType", "date", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII, non-HER public discovery and leaderboard profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "razaberryId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "college": { "type": "string" },
+        "xpTotal": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "doingNow": { "type": "string" },
+        "shareAcademic": { "type": "boolean" },
+        "shareWorkout": { "type": "boolean" },
+        "shareBusyOnly": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "razaberryId", "username", "displayName", "createdAt", "updatedAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend request between two RAZABERRY users.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string" },
+        "fromName": { "type": "string" },
+        "fromRazaberryId": { "type": "string" },
+        "toUid": { "type": "string" },
+        "toName": { "type": "string" },
+        "toRazaberryId": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "REJECTED", "CANCELLED"] },
+        "participantUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "toUid", "status", "participantUids", "createdAt", "updatedAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Accepted friendship link unlocking explicitly shared schedules.",
+      "type": "object",
+      "properties": {
+        "uidA": { "type": "string" },
+        "uidB": { "type": "string" },
+        "userAName": { "type": "string" },
+        "userBName": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uidA", "uidB", "participantUids", "createdAt", "updatedAt"]
+    },
+    "SharedSchedule": {
+      "title": "SharedSchedule",
+      "description": "Explicitly authorized non-HER schedule blocks visible to accepted friends.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "friendUids": { "type": "array" },
+        "doingNow": { "type": "string" },
+        "blocks": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "friendUids", "blocks", "createdAt", "updatedAt"]
+    },
+    "SharedActivity": {
+      "title": "SharedActivity",
+      "description": "Mutually approved shared activity proposal between friends.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "activityType": { "type": "string" },
+        "date": { "type": "string" },
+        "startMinutes": { "type": "integer" },
+        "endMinutes": { "type": "integer" },
+        "description": { "type": "string" },
+        "location": { "type": "string" },
+        "creatorUid": { "type": "string" },
+        "partnerUid": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "creatorApproved": { "type": "boolean" },
+        "partnerApproved": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["PROPOSED", "CONFIRMED", "DECLINED", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "date", "startMinutes", "endMinutes", "creatorUid", "partnerUid", "participantUids", "status", "createdAt", "updatedAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Social accountability feed post with explicit Public/Friends/Private visibility.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorRazaberryId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "FRIENDS", "PRIVATE"] },
+        "visibleToUids": { "type": "array" },
+        "activityTitle": { "type": "string" },
+        "doingNow": { "type": "string" },
+        "milestoneNote": { "type": "string" },
+        "xpTotal": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "fireCount": { "type": "integer" },
+        "clapCount": { "type": "integer" },
+        "muscleCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "visibility", "activityTitle", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and LIFEOS settings."
+    },
+    "/users/{userId}/schedule_blocks/{blockId}": {
+      "schema": { "$ref": "#/entities/ScheduleBlock" },
+      "description": "Owner-only daily routine schedule blocks."
+    },
+    "/users/{userId}/day_logs/{dateId}": {
+      "schema": { "$ref": "#/entities/DayLog" },
+      "description": "Owner-only daily score logs and reflections."
+    },
+    "/users/{userId}/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/AcademicSubject" },
+      "description": "Owner-only parsed timetable subjects and exams."
+    },
+    "/users/{userId}/revisions/{topicId}": {
+      "schema": { "$ref": "#/entities/RevisionItem" },
+      "description": "Owner-only spaced review and error notebook records."
+    },
+    "/users/{userId}/workouts/{logId}": {
+      "schema": { "$ref": "#/entities/WorkoutLog" },
+      "description": "Owner-only workout logs and baseline tests."
+    },
+    "/users/{userId}/harada_goals/{cellId}": {
+      "schema": { "$ref": "#/entities/HaradaCell" },
+      "description": "Owner-only Harada 64-chart goals and 30-day check matrix."
+    },
+    "/users/{userId}/resolutions/{resId}": {
+      "schema": { "$ref": "#/entities/AnnualResolution" },
+      "description": "Owner-only annual resolutions (2027-2030+)."
+    },
+    "/users/{userId}/skill_evidence/{evId}": {
+      "schema": { "$ref": "#/entities/SkillEvidence" },
+      "description": "Owner-only verified evidence log for 12 dimensions."
+    },
+    "/users/{userId}/journal_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "Owner-only private journal, character, ethics, reading, speaking, and worksheet logs."
+    },
+    "/users/{userId}/her_data/{docId}": {
+      "schema": { "$ref": "#/entities/HerRecord" },
+      "description": "Strictly private, isolated RAZABERRY HER menstrual & wellness records."
+    },
+    "/public_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public non-PII, non-HER discovery and leaderboard profile."
+    },
+    "/friend_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Friend request workflow between authenticated users."
+    },
+    "/friendships/{pairId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Confirmed friend connections."
+    },
+    "/shared_schedules/{ownerUid}": {
+      "schema": { "$ref": "#/entities/SharedSchedule" },
+      "description": "Explicitly authorized non-HER schedule blocks shared with accepted friends."
+    },
+    "/shared_activities/{activityId}": {
+      "schema": { "$ref": "#/entities/SharedActivity" },
+      "description": "Mutually approved shared activities proposed between friends."
+    },
+    "/community_posts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Community accountability feed posts with visibility controls."
+    }
+  }
+}

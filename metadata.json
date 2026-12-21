@@ -1,0 +1,6 @@
+{
+  "name": "Razaberry LifeOS",
+  "description": "Evergreen AI-powered Personal Development OS with dynamic daily scheduling, timetable ingestion, fitness management, Harada 64-chart habits, annual resolutions, friend sync, community XP, and private women's wellness.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
