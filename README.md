@@ -38,8 +38,11 @@ Native Kotlin + Jetpack Compose Personal Development Operating System built for 
    Output APK: `app/build/outputs/apk/debug/app-debug.apk`
 3. **Signed Release APK / AAB (optional)**:
    Provide `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD` (key alias `upload`) as builder secret environment variables, then run `./gradlew :app:assembleRelease :app:bundleRelease` (or trigger `android-native-release` in Codemagic).
-4. **Firebase Console Note**:
-   If you build with a different keystore than `debug.keystore.base64`, register that keystore's **SHA-1** fingerprint under `com.aistudio.razaberry.kxmpzq` in Firebase Console and replace `app/google-services.json`.
+4. **Firebase Console & App Check Setup (Required for GitHub / Android Studio Builds)**:
+   - If you build with a different keystore than `debug.keystore.base64`, register that keystore's **SHA-1** fingerprint under `com.aistudio.razaberry.kxmpzq` in Firebase Console and replace `app/google-services.json`.
+   - **Debug builds (`BuildConfig.DEBUG == true`)**: `configureAppCheck(this, intent)` installs `DebugAppCheckProviderFactory` (App Check is never disabled). When launched outside Google AI Studio without a `FIREBASE_APPCHECK_DEBUG_TOKEN` intent extra, Firebase prints a per-device debug secret to local Logcat. Register that secret in **Firebase Console → App Check → Apps → `com.aistudio.razaberry.kxmpzq` → Manage debug tokens** (or pass it via `adb shell am start -e FIREBASE_APPCHECK_DEBUG_TOKEN <your_token>`). Never commit debug tokens or API keys to GitHub.
+   - **Release builds (`BuildConfig.DEBUG == false`)**: `configureAppCheck(this, intent)` installs `RecaptchaAppCheckProviderFactory` using `recaptcha_site_key` from `app/src/main/res/values/firebase_applet_config.xml`. Ensure the release key matches your Firebase Android app and reCAPTCHA Enterprise Android configuration.
+   - **Testing File Upload & AI Timetable Analysis**: Open **Study → Timetable & Exams** (or **Import & Connect → Upload Timetable & Exam Docs**), pick a PDF/CSV/TXT/image (max 12 MB) or paste schedule text, confirm no App Check error appears in the snackbar/Logcat tag `AppCheckInit`, review extracted drafts, and tap **Confirm & Inject**.
 
 ## Live Connectors & External Apps
 - **Instant Zero-OAuth Live Sync (Works Immediately)**:

@@ -69,6 +69,7 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -178,9 +179,9 @@ data class LifeOsNavItem(
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Initialize App Check BEFORE setContent or any Firebase AI / ViewModel creation
-        configureAppCheck(this, intent)
         super.onCreate(savedInstanceState)
+        // Initialize App Check strictly after super.onCreate and BEFORE setContent / Firebase / ViewModels
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
 
         NotificationHelper.ensureChannels(applicationContext)
@@ -429,7 +430,13 @@ fun LifeOsAuthenticatedRoot(
             ?: p6State.error ?: p6State.message
             ?: unifiedState.error ?: unifiedState.message
         if (!msg.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(msg)
+            val isError = state.errorMessage != null || captureState.errorMessage != null ||
+                p3State.error != null || p4State.error != null ||
+                p6State.error != null || unifiedState.error != null
+            snackbarHostState.showSnackbar(
+                message = msg,
+                duration = if (isError) SnackbarDuration.Long else SnackbarDuration.Short
+            )
             vm.clearMessages()
             captureVm.clearMessages()
             p3Vm.clearMessages()

@@ -733,19 +733,35 @@ class LifeOsViewModel(
                 var inlineBytes: ByteArray? = null
                 var inlineMime: String? = null
 
+                val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
+                    val maxBytes = 12 * 1024 * 1024
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val read = stream.read(buf)
+                        if (read == -1) break
+                        total += read
+                        if (total > maxBytes) {
+                            throw IllegalArgumentException("Selected file is too large (max 12 MB).")
+                        }
+                        out.write(buf, 0, read)
+                    }
+                    out.toByteArray()
+                } ?: throw IllegalStateException("Unable to open selected file.")
+
+                if (bytes.isEmpty()) {
+                    throw IllegalArgumentException("Selected file is empty.")
+                }
+
                 if (mime.startsWith("image/") || name.endsWith(".png", true) || name.endsWith(".jpg", true) || name.endsWith(".jpeg", true)) {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        bitmap = BitmapFactory.decodeStream(stream)
-                    }
+                    bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: throw IllegalArgumentException("Could not decode the selected image file.")
                 } else if (mime == "application/pdf" || name.endsWith(".pdf", true)) {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        inlineBytes = stream.readBytes()
-                        inlineMime = "application/pdf"
-                    }
+                    inlineBytes = bytes
+                    inlineMime = "application/pdf"
                 } else {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        rawText = stream.bufferedReader().readText().take(30_000)
-                    }
+                    rawText = String(bytes, Charsets.UTF_8).take(30_000)
                 }
 
                 val res = aiRepo.parseTimetable(rawText, bitmap, inlineBytes, inlineMime, targetDate)

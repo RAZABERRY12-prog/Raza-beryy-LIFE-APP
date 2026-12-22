@@ -19,6 +19,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
+import com.example.data.firebase.formatFirebaseAiError
+import com.example.data.firebase.isAppCheckError
 import com.example.data.model.QuickCaptureRouteSuggestion
 import com.example.data.model.QuickCaptureRouter
 import com.example.data.model.QuickCaptureType
@@ -246,7 +248,7 @@ class GeminiAiRepository {
     private val primaryCaptureModel by lazy {
         Firebase.ai.generativeModel(
             modelName = "gemini-4-hydrogen",
-            generationConfig = jsonConfig(quickCaptureSchema, ThinkingLevel.MINIMAL)
+            generationConfig = jsonConfig(quickCaptureSchema, ThinkingLevel.LOW)
         )
     }
 
@@ -272,6 +274,7 @@ class GeminiAiRepository {
     }
 
     private fun isTransientAiFailure(e: Exception): Boolean {
+        if (isAppCheckError(e)) return false
         if (e is RequestTimeoutException || e is QuotaExceededException) return true
         if (e is ServerException) {
             val message = e.message.orEmpty().lowercase()
@@ -356,7 +359,7 @@ class GeminiAiRepository {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Timetable parsing failed", e)
-            Result.failure(e)
+            Result.failure(Exception(formatFirebaseAiError(e), e))
         }
     }
 
@@ -411,7 +414,7 @@ class GeminiAiRepository {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "AI Mentor failed", e)
-            Result.failure(e)
+            Result.failure(Exception(formatFirebaseAiError(e), e))
         }
     }
 
@@ -452,7 +455,7 @@ class GeminiAiRepository {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Resolution suggestions failed", e)
-            Result.failure(e)
+            Result.failure(Exception(formatFirebaseAiError(e), e))
         }
     }
 
@@ -485,7 +488,7 @@ class GeminiAiRepository {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Her comfort optimization failed", e)
-            Result.failure(e)
+            Result.failure(Exception(formatFirebaseAiError(e), e))
         }
     }
 
@@ -528,7 +531,11 @@ class GeminiAiRepository {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Quick capture AI routing fell back to offline rules", e)
+            if (isAppCheckError(e)) {
+                Log.e(TAG, "Quick capture AI routing failed App Check attestation", e)
+            } else {
+                Log.w(TAG, "Quick capture AI routing fell back to offline rules", e)
+            }
             Result.success(QuickCaptureRouter.suggestOffline(trimmed, defaultDate))
         }
     }
@@ -586,7 +593,7 @@ class GeminiAiRepository {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Vault AI assistant failed", e)
-            Result.failure(e)
+            Result.failure(Exception(formatFirebaseAiError(e), e))
         }
     }
 }

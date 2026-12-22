@@ -3,6 +3,8 @@ package com.example.data.ai
 import android.graphics.Bitmap
 import android.util.Log
 import com.example.core.AssistantIntentParser
+import com.example.data.firebase.formatFirebaseAiError
+import com.example.data.firebase.isAppCheckError
 import com.example.data.model.TaskCategory
 import com.example.data.model.UnifiedTask
 import com.google.firebase.Firebase
@@ -161,9 +163,13 @@ class UnifiedAiService {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (isAppCheckError(e)) {
+                Log.e("UnifiedAiService", "App Check attestation failed during extraction", e)
+                return Result.failure(Exception(formatFirebaseAiError(e), e))
+            }
             Log.w("UnifiedAiService", "Falling back to offline heuristic extraction", e)
             val fallback = rawText?.takeIf { it.isNotBlank() }?.let { extractOfflineHeuristic(it, todayDate) }.orEmpty()
-            if (fallback.isNotEmpty()) Result.success(fallback) else Result.failure(e)
+            if (fallback.isNotEmpty()) Result.success(fallback) else Result.failure(Exception(formatFirebaseAiError(e), e))
         }
     }
 
@@ -202,7 +208,20 @@ class UnifiedAiService {
             )
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (isAppCheckError(e)) {
+                Log.e("UnifiedAiService", "App Check attestation failed during command interpretation", e)
+                return AssistantAiResponse(
+                    reply = formatFirebaseAiError(e),
+                    intentType = "ERROR",
+                    proposedTaskTitle = "",
+                    proposedDate = todayDate,
+                    proposedTime = "",
+                    proposedDurationMin = 0,
+                    requiresConfirmation = false
+                )
+            }
+            Log.w("UnifiedAiService", "Falling back to offline command parser", e)
             val offline = AssistantIntentParser.parseOffline(command, todayDate)
             AssistantAiResponse(
                 reply = offline.summary,
