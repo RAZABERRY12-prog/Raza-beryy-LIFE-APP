@@ -16,6 +16,7 @@ import com.example.data.model.HerRecord
 import com.example.data.model.JournalEntry
 import com.example.data.model.PostVisibility
 import com.example.data.model.PublicProfile
+import com.example.data.model.QuickCaptureItem
 import com.example.data.model.RevisionItem
 import com.example.data.model.ScheduleBlock
 import com.example.data.model.SharedActivity
@@ -131,6 +132,9 @@ class LifeOsRepository(
 
     fun observeHerRecords(uid: String): Flow<List<HerRecord>> =
         safeSubcollectionFlow(uid, "her_data", HerRecord::class.java)
+
+    fun observeQuickCaptures(uid: String): Flow<List<QuickCaptureItem>> =
+        safeSubcollectionFlow(uid, "quick_captures", QuickCaptureItem::class.java)
 
     // --- Profile & Public Profile Sync (Never leaks HER data) ---
     suspend fun saveProfile(profile: UserProfile, doingNow: String = "Active on LifeOS"): Result<Unit> {
@@ -386,6 +390,78 @@ class LifeOsRepository(
         }
 
     suspend fun deleteJournalEntry(entryId: String): Result<Unit> = deleteSubcollectionDoc("journal_entries", entryId)
+
+    // --- Quick Capture (Owner-only intake log) ---
+    suspend fun saveQuickCapture(item: QuickCaptureItem): Result<Unit> {
+        val docId = item.id.ifBlank { item.idempotencyKey.ifBlank { "cap_${System.currentTimeMillis()}" } }
+        return upsertSubcollection("quick_captures", docId) { isCreate ->
+            item.copy(userId = requireUserId()).toFirestoreMap(isCreate)
+        }
+    }
+
+    // --- Offline-First Outbox Reconciliation Hooks (with basic conflict check) ---
+    suspend fun applySyncedOutboxUpsert(
+        collectionName: String,
+        docId: String,
+        fields: Map<String, Any>,
+        baseUpdatedAtMs: Long
+    ): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        val allowedCollections = setOf(
+            "schedule_blocks", "day_logs", "subjects", "revisions",
+            "workouts", "harada_goals", "resolutions", "skill_evidence",
+            "journal_entries", "her_data", "quick_captures",
+            "focus_sessions", "vault_folders", "vault_items", "dashboard_layouts",
+            "finance_transactions", "finance_budgets", "finance_goals",
+            "automation_rules", "automation_logs",
+            "blocked_users", "device_sessions", "security_events",
+            "ai_memory_settings", "wellbeing_settings",
+            "unified_tasks", "integration_states", "smart_notifications",
+            "exam_prep_plans", "productivity_patterns"
+        )
+        if (collectionName !in allowedCollections) {
+            return Result.failure(IllegalArgumentException("Unsupported outbox collection: $collectionName"))
+        }
+        val ref = userDoc(uid).collection(collectionName).document(docId)
+        return try {
+            val snap = ref.get().await()
+            val payload = fields.toMutableMap().apply {
+                put("userId", uid)
+                put("updatedAt", FieldValue.serverTimestamp())
+            }
+            if (!snap.exists()) {
+                payload["createdAt"] = FieldValue.serverTimestamp()
+                ref.set(payload).await()
+            } else {
+                val remoteUpdatedMs = snap.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
+                if (baseUpdatedAtMs > 0L && remoteUpdatedMs > baseUpdatedAtMs) {
+                    return Result.failure(
+                        IllegalStateException("CONFLICT: Remote $collectionName/$docId was edited on another device.")
+                    )
+                }
+                ref.update(payload).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, ref.path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun applySyncedOutboxDelete(collectionName: String, docId: String): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            userDoc(uid).collection(collectionName).document(docId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "users/$uid/$collectionName/$docId")
+            Result.failure(e)
+        }
+    }
 
     // --- STRICTLY ISOLATED RAZABERRY HER ---
     suspend fun saveHerRecord(record: HerRecord): Result<Unit> =
@@ -883,7 +959,14 @@ class LifeOsRepository(
             val subcollections = listOf(
                 "schedule_blocks", "day_logs", "subjects", "revisions",
                 "workouts", "harada_goals", "resolutions", "skill_evidence",
-                "journal_entries", "her_data"
+                "journal_entries", "her_data", "quick_captures",
+                "focus_sessions", "vault_folders", "vault_items", "dashboard_layouts",
+                "finance_transactions", "finance_budgets", "finance_goals",
+                "automation_rules", "automation_logs",
+                "blocked_users", "device_sessions", "security_events",
+                "ai_memory_settings", "wellbeing_settings",
+                "unified_tasks", "integration_states", "smart_notifications",
+                "exam_prep_plans", "productivity_patterns"
             )
             for (sub in subcollections) {
                 val arr = JSONArray()
@@ -906,13 +989,22 @@ class LifeOsRepository(
             val subcollections = listOf(
                 "schedule_blocks", "day_logs", "subjects", "revisions",
                 "workouts", "harada_goals", "resolutions", "skill_evidence",
-                "journal_entries", "her_data"
+                "journal_entries", "her_data", "quick_captures",
+                "focus_sessions", "vault_folders", "vault_items", "dashboard_layouts",
+                "finance_transactions", "finance_budgets", "finance_goals",
+                "automation_rules", "automation_logs",
+                "blocked_users", "device_sessions", "security_events",
+                "ai_memory_settings", "wellbeing_settings",
+                "unified_tasks", "integration_states", "smart_notifications",
+                "exam_prep_plans", "productivity_patterns"
             )
             for (sub in subcollections) {
                 val snap = userDoc(uid).collection(sub).get().await()
-                val batch = db.batch()
-                snap.documents.forEach { batch.delete(it.reference) }
-                batch.commit().await()
+                snap.documents.chunked(400).forEach { chunk ->
+                    val batch = db.batch()
+                    chunk.forEach { batch.delete(it.reference) }
+                    batch.commit().await()
+                }
             }
             userDoc(uid).delete().await()
             db.collection("public_profiles").document(uid).delete().await()

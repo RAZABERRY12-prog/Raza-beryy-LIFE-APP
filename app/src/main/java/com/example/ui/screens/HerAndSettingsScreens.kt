@@ -21,7 +21,7 @@ import androidx.compose.material.icons.filled.DashboardCustomize
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
@@ -601,7 +601,8 @@ fun SettingsScreen(
     onExportJson: () -> Unit,
     onClearExport: () -> Unit,
     onDeleteAccount: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    backupSlot: (@Composable () -> Unit)? = null
 ) {
     val clipboard = LocalClipboardManager.current
     var quietEnabled by remember(state.profile) { mutableStateOf(state.profile.quietHoursEnabled) }
@@ -694,6 +695,8 @@ fun SettingsScreen(
             ) { Text("Save Quiet Hours") }
         }
 
+        backupSlot?.invoke()
+
         SectionCard("Data Portability & Account", "Acceptance Test 16: Clean Export & Account Deletion") {
             OutlinedButton(
                 onClick = onExportJson,
@@ -708,7 +711,7 @@ fun SettingsScreen(
                 onClick = onSignOut,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sign_out_button")
             ) {
-                Icon(Icons.Default.Logout, contentDescription = null)
+                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text("Sign Out (Google)")
             }

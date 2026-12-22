@@ -194,6 +194,253 @@ service cloud.firestore {
              (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000));
     }
 
+    function isValidQuickCapture(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.captureType in ['TASK', 'REMINDER', 'NOTE', 'IDEA', 'GOAL', 'EXPENSE', 'LEARNING', 'MILESTONE'] &&
+             data.rawText is string && data.rawText.size() >= 1 && data.rawText.size() <= 1000 &&
+             data.targetModule is string && data.targetModule.size() >= 1 && data.targetModule.size() <= 40 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             (!('suggestedDate' in data) || (data.suggestedDate is string && data.suggestedDate.size() <= 20)) &&
+             (!('amountInr' in data) || (data.amountInr is number && data.amountInr >= 0)) &&
+             (!('attachmentUri' in data) || (data.attachmentUri is string && data.attachmentUri.size() <= 300)) &&
+             (!('syncedToCollection' in data) || (data.syncedToCollection is string && data.syncedToCollection.size() <= 40)) &&
+             (!('syncedToDocId' in data) || (data.syncedToDocId is string && data.syncedToDocId.size() <= 128)) &&
+             (!('idempotencyKey' in data) || (data.idempotencyKey is string && data.idempotencyKey.size() <= 64));
+    }
+
+    function isValidFocusSession(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 30 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.targetMinutes is int && data.targetMinutes >= 1 && data.targetMinutes <= 180 &&
+             data.elapsedSeconds is int && data.elapsedSeconds >= 0 &&
+             data.actualFocusedSeconds is int && data.actualFocusedSeconds >= 0 &&
+             data.date is string && data.date.size() >= 8 && data.date.size() <= 20 &&
+             (!('interruptionCount' in data) || (data.interruptionCount is int && data.interruptionCount >= 0)) &&
+             (!('focusRating' in data) || (data.focusRating is int && data.focusRating >= 1 && data.focusRating <= 5)) &&
+             (!('xpAwarded' in data) || (data.xpAwarded is int && data.xpAwarded >= 0 && data.xpAwarded <= 60)) &&
+             (!('completed' in data) || data.completed is bool) &&
+             (!('evidenceVerified' in data) || data.evidenceVerified is bool);
+    }
+
+    function isValidVaultFolder(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             (!('parentFolderId' in data) || (data.parentFolderId is string && data.parentFolderId.size() <= 128)) &&
+             (!('colorTag' in data) || (data.colorTag is string && data.colorTag.size() <= 24));
+    }
+
+    function isValidVaultItem(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.itemType is string && data.itemType.size() >= 1 && data.itemType.size() <= 24 &&
+             data.date is string && data.date.size() >= 8 && data.date.size() <= 20 &&
+             (!('content' in data) || (data.content is string && data.content.size() <= 4000)) &&
+             (!('localUriRef' in data) || (data.localUriRef is string && data.localUriRef.size() <= 300)) &&
+             (!('favorite' in data) || data.favorite is bool) &&
+             (!('tags' in data) || (data.tags is string && data.tags.size() <= 240));
+    }
+
+    function isValidDashboardLayout(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             (!('widgetOrderCsv' in data) || (data.widgetOrderCsv is string && data.widgetOrderCsv.size() <= 300)) &&
+             (!('hiddenWidgetsCsv' in data) || (data.hiddenWidgetsCsv is string && data.hiddenWidgetsCsv.size() <= 300)) &&
+             (!('compactWidgetsCsv' in data) || (data.compactWidgetsCsv is string && data.compactWidgetsCsv.size() <= 300)) &&
+             (!('active' in data) || data.active is bool);
+    }
+
+    function isValidFinanceTransaction(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.txType in ['INCOME', 'EXPENSE', 'SAVING'] &&
+             data.amountInr is number && data.amountInr >= 0 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.date is string && data.date.size() >= 8 && data.date.size() <= 20 &&
+             data.source in ['REAL_LOG', 'SANDBOX_LAB'] &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+             (!('receiptUriRef' in data) || (data.receiptUriRef is string && data.receiptUriRef.size() <= 300)) &&
+             (!('recurring' in data) || data.recurring is bool);
+    }
+
+    function isValidFinanceBudget(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.limitInr is number && data.limitInr >= 0 &&
+             (!('monthKey' in data) || (data.monthKey is string && data.monthKey.size() <= 10));
+    }
+
+    function isValidSavingsGoal(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.targetInr is number && data.targetInr >= 1 &&
+             data.savedInr is number && data.savedInr >= 0 &&
+             (!('deadline' in data) || (data.deadline is string && data.deadline.size() <= 20));
+    }
+
+    function isValidAutomationRule(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.triggerType is string && data.triggerType.size() >= 1 && data.triggerType.size() <= 40 &&
+             data.actionType is string && data.actionType.size() >= 1 && data.actionType.size() <= 40 &&
+             (!('conditionKey' in data) || (data.conditionKey is string && data.conditionKey.size() <= 60)) &&
+             (!('actionPayload' in data) || (data.actionPayload is string && data.actionPayload.size() <= 300)) &&
+             (!('enabled' in data) || data.enabled is bool) &&
+             (!('requiresApproval' in data) || data.requiresApproval is bool) &&
+             (!('isDraft' in data) || data.isDraft is bool);
+    }
+
+    function isValidAutomationLog(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.ruleId is string && data.ruleId.size() <= 128 &&
+             data.ruleName is string && data.ruleName.size() <= 120 &&
+             data.status in ['PROPOSED', 'APPLIED', 'UNDONE', 'SKIPPED_GUARD'] &&
+             (!('eventKey' in data) || (data.eventKey is string && data.eventKey.size() <= 128)) &&
+             (!('summary' in data) || (data.summary is string && data.summary.size() <= 400));
+    }
+
+    function isValidBlockedUser(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.blockedUid is string && data.blockedUid.size() >= 1 && data.blockedUid.size() <= 128 &&
+             (!('blockedName' in data) || (data.blockedName is string && data.blockedName.size() <= 80)) &&
+             (!('reason' in data) || (data.reason is string && data.reason.size() <= 240));
+    }
+
+    function isValidDeviceSession(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.deviceLabel is string && data.deviceLabel.size() <= 80 &&
+             (!('platform' in data) || (data.platform is string && data.platform.size() <= 24)) &&
+             (!('lastActiveIso' in data) || (data.lastActiveIso is string && data.lastActiveIso.size() <= 40)) &&
+             (!('revoked' in data) || data.revoked is bool);
+    }
+
+    function isValidSecurityEvent(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.eventType is string && data.eventType.size() >= 1 && data.eventType.size() <= 32 &&
+             (!('summary' in data) || (data.summary is string && data.summary.size() <= 240)) &&
+             (!('dateIso' in data) || (data.dateIso is string && data.dateIso.size() <= 40));
+    }
+
+    function isValidAiMemorySettings(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             (!('allowScheduleContext' in data) || data.allowScheduleContext is bool) &&
+             (!('allowStudyContext' in data) || data.allowStudyContext is bool) &&
+             (!('allowWorkoutContext' in data) || data.allowWorkoutContext is bool) &&
+             (!('allowVaultOnSelectionOnly' in data) || data.allowVaultOnSelectionOnly is bool) &&
+             (!('allowFinanceContext' in data) || data.allowFinanceContext is bool) &&
+             (!('allowHerContext' in data) || data.allowHerContext is bool) &&
+             (!('lastResetIso' in data) || (data.lastResetIso is string && data.lastResetIso.size() <= 40));
+    }
+
+    function isValidWellbeingSettings(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             (!('enabled' in data) || data.enabled is bool) &&
+             (!('dailyScreenGoalMinutes' in data) || (data.dailyScreenGoalMinutes is int && data.dailyScreenGoalMinutes >= 15 && data.dailyScreenGoalMinutes <= 960)) &&
+             (!('focusGoalMinutes' in data) || (data.focusGoalMinutes is int && data.focusGoalMinutes >= 10 && data.focusGoalMinutes <= 480)) &&
+             (!('offlineBreakMinutes' in data) || (data.offlineBreakMinutes is int && data.offlineBreakMinutes >= 5 && data.offlineBreakMinutes <= 240)) &&
+             (!('distractingAppsCsv' in data) || (data.distractingAppsCsv is string && data.distractingAppsCsv.size() <= 300)) &&
+             (!('manualTodayScreenMinutes' in data) || (data.manualTodayScreenMinutes is int && data.manualTodayScreenMinutes >= 0 && data.manualTodayScreenMinutes <= 1440));
+    }
+
+    function isValidUnifiedTask(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 600)) &&
+             (!('sourceApp' in data) || (data.sourceApp is string && data.sourceApp.size() <= 40)) &&
+             (!('sourceRef' in data) || (data.sourceRef is string && data.sourceRef.size() <= 300)) &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 24)) &&
+             (!('subject' in data) || (data.subject is string && data.subject.size() <= 80)) &&
+             (!('deadlineDate' in data) || (data.deadlineDate is string && data.deadlineDate.size() <= 20)) &&
+             (!('deadlineTime' in data) || (data.deadlineTime is string && data.deadlineTime.size() <= 10)) &&
+             (!('estimatedMinutes' in data) || (data.estimatedMinutes is int && data.estimatedMinutes >= 5 && data.estimatedMinutes <= 600)) &&
+             (!('actualMinutes' in data) || (data.actualMinutes is int && data.actualMinutes >= 0 && data.actualMinutes <= 1440)) &&
+             (!('priorityLevel' in data) || (data.priorityLevel in ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'])) &&
+             (!('priorityScore' in data) || (data.priorityScore is int && data.priorityScore >= 0 && data.priorityScore <= 100)) &&
+             (!('priorityOverride' in data) || data.priorityOverride is bool) &&
+             (!('userImportance' in data) || (data.userImportance is int && data.userImportance >= 1 && data.userImportance <= 5)) &&
+             (!('isFixed' in data) || data.isFixed is bool) &&
+             (!('status' in data) || (data.status is string && data.status.size() <= 24)) &&
+             (!('confirmed' in data) || data.confirmed is bool) &&
+             (!('reminderLeadMinutes' in data) || (data.reminderLeadMinutes is int && data.reminderLeadMinutes >= 0 && data.reminderLeadMinutes <= 10080)) &&
+             (!('attachmentUriRef' in data) || (data.attachmentUriRef is string && data.attachmentUriRef.size() <= 300)) &&
+             (!('duplicateKey' in data) || (data.duplicateKey is string && data.duplicateKey.size() <= 128)) &&
+             (!('assignedDate' in data) || (data.assignedDate is string && data.assignedDate.size() <= 20)) &&
+             (!('assignedStartMinutes' in data) || (data.assignedStartMinutes is int && data.assignedStartMinutes >= -1 && data.assignedStartMinutes <= 1439)) &&
+             (!('assignedEndMinutes' in data) || (data.assignedEndMinutes is int && data.assignedEndMinutes >= -1 && data.assignedEndMinutes <= 1440)) &&
+             (!('dependsOnTaskId' in data) || (data.dependsOnTaskId is string && data.dependsOnTaskId.size() <= 128)) &&
+             (!('confidenceNote' in data) || (data.confidenceNote is string && data.confidenceNote.size() <= 200));
+    }
+
+    function isValidIntegrationState(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.providerKey is string && data.providerKey.size() >= 1 && data.providerKey.size() <= 40 &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80)) &&
+             (!('status' in data) || (data.status is string && data.status.size() <= 32)) &&
+             (!('authMethod' in data) || (data.authMethod is string && data.authMethod.size() <= 32)) &&
+             (!('lastSyncedIso' in data) || (data.lastSyncedIso is string && data.lastSyncedIso.size() <= 40)) &&
+             (!('statusDetail' in data) || (data.statusDetail is string && data.statusDetail.size() <= 260)) &&
+             (!('itemsImported' in data) || (data.itemsImported is int && data.itemsImported >= 0)) &&
+             (!('enabled' in data) || data.enabled is bool);
+    }
+
+    function isValidSmartNotification(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 24)) &&
+             (!('body' in data) || (data.body is string && data.body.size() <= 400)) &&
+             (!('linkedTaskId' in data) || (data.linkedTaskId is string && data.linkedTaskId.size() <= 128)) &&
+             (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 20)) &&
+             (!('priorityLevel' in data) || (data.priorityLevel in ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'])) &&
+             (!('read' in data) || data.read is bool) &&
+             (!('dismissed' in data) || data.dismissed is bool) &&
+             (!('snoozedUntilIso' in data) || (data.snoozedUntilIso is string && data.snoozedUntilIso.size() <= 40)) &&
+             (!('dateIso' in data) || (data.dateIso is string && data.dateIso.size() <= 40));
+    }
+
+    function isValidExamPrepPlan(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 120 &&
+             (!('examDate' in data) || (data.examDate is string && data.examDate.size() <= 20)) &&
+             (!('examTime' in data) || (data.examTime is string && data.examTime.size() <= 16)) &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 100)) &&
+             (!('syllabusChaptersCsv' in data) || (data.syllabusChaptersCsv is string && data.syllabusChaptersCsv.size() <= 1000)) &&
+             (!('completedChaptersCsv' in data) || (data.completedChaptersCsv is string && data.completedChaptersCsv.size() <= 1000)) &&
+             (!('importantQuestions' in data) || (data.importantQuestions is string && data.importantQuestions.size() <= 1000)) &&
+             (!('studyMaterialsRef' in data) || (data.studyMaterialsRef is string && data.studyMaterialsRef.size() <= 300)) &&
+             (!('estimatedPrepHours' in data) || (data.estimatedPrepHours is number && data.estimatedPrepHours >= 0.5 && data.estimatedPrepHours <= 200)) &&
+             (!('practiceSessionsDone' in data) || (data.practiceSessionsDone is int && data.practiceSessionsDone >= 0 && data.practiceSessionsDone <= 200));
+    }
+
+    function isValidProductivityPattern(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             (!('trackingEnabled' in data) || data.trackingEnabled is bool) &&
+             (!('preferredStudyStartMin' in data) || (data.preferredStudyStartMin is int && data.preferredStudyStartMin >= 0 && data.preferredStudyStartMin <= 1439)) &&
+             (!('preferredStudyEndMin' in data) || (data.preferredStudyEndMin is int && data.preferredStudyEndMin >= 0 && data.preferredStudyEndMin <= 1440)) &&
+             (!('preferredBreakMinutes' in data) || (data.preferredBreakMinutes is int && data.preferredBreakMinutes >= 5 && data.preferredBreakMinutes <= 60)) &&
+             (!('actualToEstimatedRatio' in data) || (data.actualToEstimatedRatio is number && data.actualToEstimatedRatio >= 0.5 && data.actualToEstimatedRatio <= 3.0)) &&
+             (!('totalCompletedCount' in data) || (data.totalCompletedCount is int && data.totalCompletedCount >= 0)) &&
+             (!('totalPostponedCount' in data) || (data.totalPostponedCount is int && data.totalPostponedCount >= 0)) &&
+             (!('defaultReminderLeadMinutes' in data) || (data.defaultReminderLeadMinutes is int && data.defaultReminderLeadMinutes >= 5 && data.defaultReminderLeadMinutes <= 1440)) &&
+             (!('lastUpdatedIso' in data) || (data.lastUpdatedIso is string && data.lastUpdatedIso.size() <= 40));
+    }
+
+    function isValidConnectGroup(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.groupType in ['STUDY_GROUP', 'PROJECT', 'CHALLENGE', 'EVENT'] &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.memberUids is list && data.memberUids.size() <= 50 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 400)) &&
+             (!('inviteCode' in data) || (data.inviteCode is string && data.inviteCode.size() <= 24)) &&
+             (!('discussionNote' in data) || (data.discussionNote is string && data.discussionNote.size() <= 600));
+    }
+
+    function isValidModerationReport(data) {
+      return data.reporterUid is string && data.reporterUid == request.auth.uid &&
+             data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128 &&
+             data.targetType in ['USER', 'POST', 'GROUP'] &&
+             data.status in ['OPEN', 'REVIEWED'] &&
+             (!('reason' in data) || (data.reason is string && data.reason.size() <= 400));
+    }
+
     function isValidPublicProfile(data) {
       return data.userId is string && data.userId == request.auth.uid &&
              data.razaberryId is string && data.razaberryId.size() >= 4 && data.razaberryId.size() <= 32 &&
@@ -386,6 +633,214 @@ service cloud.firestore {
                          incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
                          isValidHerRecord(incoming()) && isValidTimestamp(incoming().updatedAt);
       }
+
+      // Owner-only Universal Quick Capture intake log
+      match /quick_captures/{captureId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(captureId);
+        allow create: if isOwner(userId) && isValidId(captureId) && isValidQuickCapture(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(captureId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidQuickCapture(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      // Owner-only Focus Studio sessions
+      match /focus_sessions/{sessionId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(sessionId);
+        allow create: if isOwner(userId) && isValidId(sessionId) && isValidFocusSession(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(sessionId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidFocusSession(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      // STRICTLY PRIVATE Knowledge Vault folders & items (never exposed to Connect or Community)
+      match /vault_folders/{folderId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(folderId);
+        allow create: if isOwner(userId) && isValidId(folderId) && isValidVaultFolder(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(folderId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidVaultFolder(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      match /vault_items/{itemId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(itemId);
+        allow create: if isOwner(userId) && isValidId(itemId) && isValidVaultItem(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidVaultItem(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      // Owner-only Command Centre saved layouts
+      match /dashboard_layouts/{layoutId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(layoutId);
+        allow create: if isOwner(userId) && isValidId(layoutId) && isValidDashboardLayout(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(layoutId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidDashboardLayout(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      // STRICTLY PRIVATE Personal Finance (never exposed to friends, groups, or public feeds)
+      match /finance_transactions/{txId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(txId);
+        allow create: if isOwner(userId) && isValidId(txId) && isValidFinanceTransaction(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(txId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidFinanceTransaction(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      match /finance_budgets/{budgetId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(budgetId);
+        allow create: if isOwner(userId) && isValidId(budgetId) && isValidFinanceBudget(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(budgetId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidFinanceBudget(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      match /finance_goals/{goalId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(goalId);
+        allow create: if isOwner(userId) && isValidId(goalId) && isValidSavingsGoal(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(goalId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidSavingsGoal(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      // Owner-only Automation Lab rules & execution history
+      match /automation_rules/{ruleId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(ruleId);
+        allow create: if isOwner(userId) && isValidId(ruleId) && isValidAutomationRule(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(ruleId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidAutomationRule(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      match /automation_logs/{logId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(logId);
+        allow create: if isOwner(userId) && isValidId(logId) && isValidAutomationLog(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(logId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidAutomationLog(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      // Owner-only Security Centre, Blocking, AI Memory & Digital Wellbeing
+      match /blocked_users/{blockedId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(blockedId);
+        allow create: if isOwner(userId) && isValidId(blockedId) && isValidBlockedUser(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(blockedId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidBlockedUser(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      match /device_sessions/{sessionId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(sessionId);
+        allow create: if isOwner(userId) && isValidId(sessionId) && isValidDeviceSession(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(sessionId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidDeviceSession(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      match /security_events/{eventId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(eventId);
+        allow create: if isOwner(userId) && isValidId(eventId) && isValidSecurityEvent(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(eventId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidSecurityEvent(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      match /ai_memory_settings/{docId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(docId);
+        allow create: if isOwner(userId) && isValidId(docId) && isValidAiMemorySettings(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(docId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidAiMemorySettings(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      match /wellbeing_settings/{docId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(docId);
+        allow create: if isOwner(userId) && isValidId(docId) && isValidWellbeingSettings(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(docId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidWellbeingSettings(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      // Phase 8: Owner-only Unified Academic, Professional & Personal Schedule Management
+      match /unified_tasks/{taskId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(taskId);
+        allow create: if isOwner(userId) && isValidId(taskId) && isValidUnifiedTask(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(taskId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidUnifiedTask(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      match /integration_states/{providerKey} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(providerKey);
+        allow create: if isOwner(userId) && isValidId(providerKey) && isValidIntegrationState(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(providerKey) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidIntegrationState(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      match /smart_notifications/{notifId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(notifId);
+        allow create: if isOwner(userId) && isValidId(notifId) && isValidSmartNotification(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(notifId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidSmartNotification(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      match /exam_prep_plans/{planId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(planId);
+        allow create: if isOwner(userId) && isValidId(planId) && isValidExamPrepPlan(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(planId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidExamPrepPlan(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
+
+      match /productivity_patterns/{docId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(docId);
+        allow create: if isOwner(userId) && isValidId(docId) && isValidProductivityPattern(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if isOwner(userId) && isValidId(docId) &&
+                         incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                         isValidProductivityPattern(incoming()) && isValidTimestamp(incoming().updatedAt);
+      }
     }
 
     // --- RAZABERRY CONNECT & COMMUNITY ---
@@ -491,6 +946,36 @@ service cloud.firestore {
                           (existing().visibility == 'FRIENDS' && request.auth.uid in existing().visibleToUids)) &&
                          incoming().diff(existing()).affectedKeys().hasOnly(['fireCount', 'clapCount', 'muscleCount', 'updatedAt'])));
       allow delete: if isSignedIn() && isValidId(postId) && existing().userId == request.auth.uid;
+    }
+
+    // --- PRIVATE CONNECT GROUPS (member-only read; leaving revokes access immediately) ---
+    match /connect_groups/{groupId} {
+      allow get: if isSignedIn() && isValidId(groupId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() && isValidId(groupId) &&
+                       incoming().adminUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       isValidConnectGroup(incoming()) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isSignedIn() && isValidId(groupId) &&
+                       request.auth.uid in existing().memberUids &&
+                       incoming().adminUid == existing().adminUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidConnectGroup(incoming()) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if isSignedIn() && isValidId(groupId) &&
+                       (existing().adminUid == request.auth.uid ||
+                        (existing().memberUids.size() == 1 && request.auth.uid in existing().memberUids));
+    }
+
+    // --- MODERATION REPORTS (write-only by reporter; zero cross-user read/list) ---
+    match /moderation_reports/{reportId} {
+      allow get, list, update, delete: if false;
+      allow create: if isSignedIn() && isValidId(reportId) &&
+                       isValidModerationReport(incoming()) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
     }
   }
 }

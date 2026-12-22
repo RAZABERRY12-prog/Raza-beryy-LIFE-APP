@@ -19,7 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.Button
@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.example.core.AcademicIntelligenceEngine
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -245,6 +246,27 @@ fun StudyScreen(
                     ) { Text("Save Subject") }
                 }
 
+                if (state.subjects.isNotEmpty()) {
+                    val ranked = remember(state.subjects, state.revisions, state.selectedDate) {
+                        AcademicIntelligenceEngine.rankStudyPriorities(state.subjects, state.revisions, state.selectedDate)
+                    }
+                    SectionCard("Academic Priority Intelligence", "Ranked strictly from logged exams, difficulty & due SM-2 cards (no fabricated marks)") {
+                        ranked.take(5).forEach { adv ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(adv.subjectName, style = MaterialTheme.typography.bodyMedium)
+                                    Text(adv.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                StatusPill(adv.urgencyLabel, if (adv.urgencyLabel == "High Priority") MaterialTheme.colorScheme.error else BrightAmber)
+                            }
+                        }
+                    }
+                }
+
                 SectionCard("Confirmed Subjects & Countdowns", "${state.subjects.size} enrolled") {
                     if (state.subjects.isEmpty()) {
                         Text("No subjects added yet.", style = MaterialTheme.typography.bodySmall)
@@ -279,7 +301,7 @@ fun StudyScreen(
             }
 
             "SM-2 & Errors" -> {
-                SectionCard("Academic 8-Step Protocol", "From 5m preview to T-21 Exam Rehearsal", icon = Icons.Default.MenuBook) {
+                SectionCard("Academic 8-Step Protocol", "From 5m preview to T-21 Exam Rehearsal", icon = Icons.AutoMirrored.Filled.MenuBook) {
                     HandbookCatalog.academic8StepProtocol.forEach { step ->
                         Text(step, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 2.dp))
                     }

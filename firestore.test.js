@@ -307,3 +307,295 @@ test("Extended schedule_blocks, day_logs, and public_profiles privacy fields pas
     })
   );
 });
+
+test("quick_captures enforces owner-only isolation, enum validity, and non-negative amountInr", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = new Date(Date.now() - 2000);
+
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("quick_captures").doc("cap_abc123").set({
+      userId: ALICE_UID,
+      captureType: "EXPENSE",
+      rawText: "Paid ₹180 lunch at canteen",
+      targetModule: "Finance",
+      category: "Food",
+      suggestedDate: "2026-12-21",
+      amountInr: 180,
+      idempotencyKey: "cap_abc123",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Cross-user read & write denied
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("quick_captures").doc("cap_abc123").get());
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("quick_captures").get());
+  await assertFails(
+    bob.collection("users").doc(ALICE_UID).collection("quick_captures").doc("cap_evil").set({
+      userId: ALICE_UID,
+      captureType: "NOTE",
+      rawText: "Injected",
+      targetModule: "Knowledge Vault",
+      category: "Note",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Invalid enum or negative amount denied
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("quick_captures").doc("cap_bad_type").set({
+      userId: ALICE_UID,
+      captureType: "UNKNOWN_TYPE",
+      rawText: "Bad type",
+      targetModule: "Finance",
+      category: "Food",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("quick_captures").doc("cap_bad_amt").set({
+      userId: ALICE_UID,
+      captureType: "EXPENSE",
+      rawText: "Negative amount",
+      targetModule: "Finance",
+      category: "Food",
+      amountInr: -50,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+});
+
+test("Phase 3 & 4 private collections (focus, vault, finance, automation) enforce owner-only isolation", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = new Date(Date.now() - 2000);
+
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("focus_sessions").doc("fs_1").set({
+      userId: ALICE_UID,
+      category: "PROGRAMMING",
+      title: "DSA Trees",
+      targetMinutes: 50,
+      elapsedSeconds: 3000,
+      actualFocusedSeconds: 2900,
+      date: "2026-12-21",
+      completed: true,
+      evidenceVerified: true,
+      xpAwarded: 25,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("focus_sessions").doc("fs_1").get());
+
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("vault_items").doc("vi_1").set({
+      userId: ALICE_UID,
+      title: "Secret Research Note",
+      itemType: "RESEARCH",
+      content: "Private thesis idea",
+      date: "2026-12-21",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("vault_items").doc("vi_1").get());
+
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("finance_transactions").doc("tx_1").set({
+      userId: ALICE_UID,
+      txType: "EXPENSE",
+      amountInr: 450,
+      category: "Food",
+      date: "2026-12-21",
+      source: "REAL_LOG",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("finance_transactions").doc("tx_1").get());
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("finance_transactions").doc("tx_bad").set({
+      userId: ALICE_UID,
+      txType: "CRYPTO_SCAM",
+      amountInr: 100,
+      category: "Other",
+      date: "2026-12-21",
+      source: "REAL_LOG",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("automation_rules").doc("ar_1").set({
+      userId: ALICE_UID,
+      name: "Exam Reminder",
+      triggerType: "EXAM_SOON",
+      actionType: "DRAFT_REMINDER",
+      enabled: true,
+      requiresApproval: true,
+      isDraft: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("automation_rules").doc("ar_1").get());
+});
+
+test("Phase 5 & 6 connect_groups enforce membership/leave revocation and moderation_reports are write-only", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlie = testEnv.authenticatedContext(CHARLIE_UID).firestore();
+  const now = new Date(Date.now() - 2000);
+
+  await assertSucceeds(
+    alice.collection("connect_groups").doc("grp_1").set({
+      name: "CIT DSA Study Group",
+      groupType: "STUDY_GROUP",
+      description: "Weekly problem solving",
+      adminUid: ALICE_UID,
+      memberUids: [ALICE_UID, BOB_UID],
+      inviteCode: "GRP-A101",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(bob.collection("connect_groups").doc("grp_1").get());
+  await assertFails(charlie.collection("connect_groups").doc("grp_1").get());
+
+  // Bob leaves group -> immediately loses read access
+  await assertSucceeds(
+    bob.collection("connect_groups").doc("grp_1").update({
+      memberUids: [ALICE_UID],
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertFails(bob.collection("connect_groups").doc("grp_1").get());
+
+  // Moderation reports: create succeeds for reporter, read/list denied to everyone
+  await assertSucceeds(
+    bob.collection("moderation_reports").doc("rep_1").set({
+      reporterUid: BOB_UID,
+      targetUid: CHARLIE_UID,
+      targetType: "USER",
+      reason: "Spam invite",
+      status: "OPEN",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(bob.collection("moderation_reports").doc("rep_1").get());
+  await assertFails(alice.collection("moderation_reports").get());
+
+  // Security Centre sessions/events strictly owner-only
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("security_events").doc("sec_1").set({
+      userId: ALICE_UID,
+      eventType: "SIGN_IN",
+      summary: "Verified Google login",
+      dateIso: "2026-12-21T10:00:00Z",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("security_events").doc("sec_1").get());
+});
+
+test("Phase 8 Unified Schedule collections enforce owner-only isolation and schema validation", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = new Date(Date.now() - 2000);
+
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("unified_tasks").doc("ut_1").set({
+      userId: ALICE_UID,
+      title: "DBMS Internal Exam",
+      category: "EXAM",
+      priorityLevel: "CRITICAL",
+      priorityScore: 92,
+      estimatedMinutes: 120,
+      actualMinutes: 0,
+      userImportance: 5,
+      isFixed: true,
+      confirmed: true,
+      status: "PENDING",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("unified_tasks").doc("ut_1").get());
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("unified_tasks").doc("ut_bad").set({
+      userId: ALICE_UID,
+      title: "Bad priority",
+      priorityLevel: "SUPER_URGENT",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("integration_states").doc("university_portal").set({
+      userId: ALICE_UID,
+      providerKey: "university_portal",
+      displayName: "University / College Portal",
+      status: "CONNECTED",
+      authMethod: "ICS_FEED",
+      itemsImported: 4,
+      enabled: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("integration_states").doc("university_portal").get());
+
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("smart_notifications").doc("sn_1").set({
+      userId: ALICE_UID,
+      category: "EXAMINATION",
+      title: "CRITICAL: DBMS Internal Exam",
+      priorityLevel: "CRITICAL",
+      read: false,
+      dismissed: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("smart_notifications").doc("sn_1").get());
+
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("exam_prep_plans").doc("ep_1").set({
+      userId: ALICE_UID,
+      subjectName: "Database Systems",
+      examDate: "2026-12-28",
+      estimatedPrepHours: 10,
+      practiceSessionsDone: 1,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("exam_prep_plans").doc("ep_1").get());
+
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("productivity_patterns").doc("default").set({
+      userId: ALICE_UID,
+      trackingEnabled: true,
+      preferredStudyStartMin: 1080,
+      preferredStudyEndMin: 1320,
+      preferredBreakMinutes: 15,
+      actualToEstimatedRatio: 1.1,
+      totalCompletedCount: 3,
+      totalPostponedCount: 1,
+      defaultReminderLeadMinutes: 60,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("productivity_patterns").doc("default").get());
+});
+

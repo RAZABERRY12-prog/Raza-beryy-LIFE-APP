@@ -19,6 +19,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
+import com.example.data.model.QuickCaptureRouteSuggestion
+import com.example.data.model.QuickCaptureRouter
+import com.example.data.model.QuickCaptureType
+import com.example.data.model.VaultItem
 
 private const val TAG = "GeminiAiRepo"
 private const val PRIMARY_TIMEOUT_MS = 25_000L
@@ -71,6 +75,20 @@ data class AiResolutionSuggestion(
     val weeklyAction: String
 )
 
+data class VaultFlashcardDraft(
+    val front: String,
+    val back: String,
+    val sourceTitle: String
+)
+
+data class VaultAssistantResponse(
+    val documentFacts: List<String>,
+    val generatedExplanations: String,
+    val sourceCitations: List<String>,
+    val practiceQuestions: List<String>,
+    val flashcards: List<VaultFlashcardDraft>
+)
+
 class GeminiAiRepository {
 
     private val timetableSchema = Schema.obj(
@@ -119,6 +137,34 @@ class GeminiAiRepository {
                         "why" to Schema.string(),
                         "targetOutcome" to Schema.string(),
                         "weeklyAction" to Schema.string()
+                    )
+                )
+            )
+        )
+    )
+
+    private val quickCaptureSchema = Schema.obj(
+        properties = mapOf(
+            "captureType" to Schema.string("One of TASK, REMINDER, NOTE, IDEA, GOAL, EXPENSE, LEARNING, MILESTONE"),
+            "targetModule" to Schema.string("Destination module name"),
+            "category" to Schema.string("Short category label"),
+            "suggestedDate" to Schema.string("YYYY-MM-DD"),
+            "amountInr" to Schema.double("Amount in INR if expense, else 0")
+        )
+    )
+
+    private val vaultAssistantSchema = Schema.obj(
+        properties = mapOf(
+            "documentFacts" to Schema.array(Schema.string(), "Facts explicitly present in user-selected documents"),
+            "generatedExplanations" to Schema.string("Clear generated explanation separated from document facts"),
+            "sourceCitations" to Schema.array(Schema.string(), "Titles of referenced user-selected notes"),
+            "practiceQuestions" to Schema.array(Schema.string(), "Revision questions"),
+            "flashcards" to Schema.array(
+                items = Schema.obj(
+                    properties = mapOf(
+                        "front" to Schema.string(),
+                        "back" to Schema.string(),
+                        "sourceTitle" to Schema.string()
                     )
                 )
             )
@@ -194,6 +240,34 @@ class GeminiAiRepository {
         Firebase.ai.generativeModel(
             modelName = "gemini-3.5-flash-lite",
             generationConfig = textConfig(ThinkingLevel.MINIMAL)
+        )
+    }
+
+    private val primaryCaptureModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-4-hydrogen",
+            generationConfig = jsonConfig(quickCaptureSchema, ThinkingLevel.MINIMAL)
+        )
+    }
+
+    private val fallbackCaptureModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = jsonConfig(quickCaptureSchema, ThinkingLevel.MINIMAL)
+        )
+    }
+
+    private val primaryVaultModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-4-hydrogen",
+            generationConfig = jsonConfig(vaultAssistantSchema, ThinkingLevel.LOW)
+        )
+    }
+
+    private val fallbackVaultModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = jsonConfig(vaultAssistantSchema, ThinkingLevel.MINIMAL)
         )
     }
 
@@ -411,6 +485,107 @@ class GeminiAiRepository {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Her comfort optimization failed", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun suggestQuickCaptureRoute(
+        rawText: String,
+        defaultDate: String
+    ): Result<QuickCaptureRouteSuggestion> {
+        val trimmed = rawText.trim()
+        if (trimmed.isEmpty()) {
+            return Result.success(QuickCaptureRouter.suggestOffline("", defaultDate))
+        }
+        return try {
+            val prompt = """
+                Classify this short personal capture into ONE destination for RAZABERRY LIFEOS.
+                Types: TASK, REMINDER, NOTE, IDEA, GOAL, EXPENSE, LEARNING, MILESTONE.
+                Modules: My Day, Universal Calendar, Knowledge Vault, My Year, Finance, Analytics.
+                Default date: $defaultDate. Never invent amounts.
+                Capture text: $trimmed
+            """.trimIndent()
+            val jsonStr = runWithFallback(primaryCaptureModel, fallbackCaptureModel) { model ->
+                val sb = StringBuilder()
+                model.generateContentStream(prompt).collect { chunk ->
+                    sb.append(chunk.text.orEmpty())
+                }
+                sb.toString()
+            }
+            val obj = JSONObject(jsonStr)
+            val parsedType = QuickCaptureType.fromRaw(obj.optString("captureType", "NOTE"))
+            val parsedAmount = obj.optDouble("amountInr", 0.0).takeIf { it > 0.0 && !it.isNaN() }
+            Result.success(
+                QuickCaptureRouteSuggestion(
+                    captureType = parsedType,
+                    targetModule = obj.optString("targetModule", parsedType.defaultModule).ifBlank { parsedType.defaultModule },
+                    category = obj.optString("category", parsedType.defaultCategory).ifBlank { parsedType.defaultCategory },
+                    suggestedDate = obj.optString("suggestedDate", defaultDate).ifBlank { defaultDate },
+                    amountInr = parsedAmount,
+                    source = "AI Suggestion"
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Quick capture AI routing fell back to offline rules", e)
+            Result.success(QuickCaptureRouter.suggestOffline(trimmed, defaultDate))
+        }
+    }
+
+    suspend fun assistWithVaultSelection(
+        selectedItems: List<VaultItem>,
+        taskMode: String,
+        userQuestion: String
+    ): Result<VaultAssistantResponse> {
+        if (selectedItems.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Select at least one Vault note to authorize AI access."))
+        }
+        return try {
+            val corpus = selectedItems.take(6).joinToString("\n\n---\n\n") { item ->
+                "TITLE: ${item.title}\nTYPE: ${item.itemType}\nTAGS: ${item.tags}\nCONTENT:\n${item.content.take(1500)}"
+            }
+            val prompt = """
+                You are the private Knowledge Vault Assistant for RAZABERRY LIFEOS.
+                PRIVACY & HONESTY RULES:
+                1. Use ONLY the explicitly authorized notes provided below. Do NOT claim access to any other documents.
+                2. Strictly separate documentFacts (directly from the text) from generatedExplanations (your teaching synthesis).
+                3. Cite source titles in sourceCitations.
+                4. Task requested: $taskMode.
+                5. User question: ${userQuestion.ifBlank { "Summarize, find links between notes, and generate revision flashcards." }}
+
+                AUTHORIZED NOTES:
+                $corpus
+            """.trimIndent()
+            val jsonStr = runWithFallback(primaryVaultModel, fallbackVaultModel) { model ->
+                val sb = StringBuilder()
+                model.generateContentStream(prompt).collect { chunk ->
+                    sb.append(chunk.text.orEmpty())
+                }
+                sb.toString()
+            }
+            val obj = JSONObject(jsonStr)
+            val facts = obj.optJSONArray("documentFacts")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
+            val explanations = obj.optString("generatedExplanations", "")
+            val citations = obj.optJSONArray("sourceCitations")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
+            val questions = obj.optJSONArray("practiceQuestions")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
+            val cardsArr = obj.optJSONArray("flashcards") ?: org.json.JSONArray()
+            val cards = (0 until cardsArr.length()).map { idx ->
+                val c = cardsArr.getJSONObject(idx)
+                VaultFlashcardDraft(
+                    front = c.optString("front", ""),
+                    back = c.optString("back", ""),
+                    sourceTitle = c.optString("sourceTitle", selectedItems.first().title)
+                )
+            }.filter { it.front.isNotBlank() && it.back.isNotBlank() }
+
+            Result.success(VaultAssistantResponse(facts, explanations, citations, questions, cards))
+        } catch (e: TimeoutCancellationException) {
+            Result.failure(Exception("Vault Assistant timed out. Please try again."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Vault AI assistant failed", e)
             Result.failure(e)
         }
     }

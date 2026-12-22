@@ -687,6 +687,20 @@ class LifeOsViewModel(
         }
     }
 
+    fun shiftScheduleBlock(block: ScheduleBlock, newStartMinutes: Int, newEndMinutes: Int) {
+        launchSafe {
+            val shifted = block.copy(
+                startMinutes = newStartMinutes.coerceIn(0, 1439),
+                endMinutes = newEndMinutes.coerceIn(newStartMinutes + 10, 1440)
+            )
+            repo.upsertScheduleBlock(shifted).getOrThrow()
+            val updated = (uiState.value.todayBlocks.filter { it.id != block.id } + shifted).sortedBy { it.startMinutes }
+            recomputeAndSaveDayLog(block.date, updated, uiState.value.todayLog)
+            syncSharedScheduleSnapshot(block.date, updated, uiState.value.profile)
+            showToast("Moved '${block.title}'")
+        }
+    }
+
     fun toggleBlockHiddenFromFriends(block: ScheduleBlock) {
         launchSafe {
             val updatedBlock = block.copy(hiddenFromFriends = !block.hiddenFromFriends)

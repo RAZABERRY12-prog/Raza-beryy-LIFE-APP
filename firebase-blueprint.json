@@ -353,6 +353,27 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "authorName", "visibility", "activityTitle", "createdAt", "updatedAt"]
+    },
+    "QuickCaptureItem": {
+      "title": "QuickCaptureItem",
+      "description": "Owner-only quick capture entry with idempotency key and routed destination metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "captureType": { "type": "string", "enum": ["TASK", "REMINDER", "NOTE", "IDEA", "GOAL", "EXPENSE", "LEARNING", "MILESTONE"] },
+        "rawText": { "type": "string" },
+        "targetModule": { "type": "string" },
+        "category": { "type": "string" },
+        "suggestedDate": { "type": "string" },
+        "amountInr": { "type": "number" },
+        "attachmentUri": { "type": "string" },
+        "syncedToCollection": { "type": "string" },
+        "syncedToDocId": { "type": "string" },
+        "idempotencyKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "captureType", "rawText", "targetModule", "category", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -400,6 +421,86 @@
       "schema": { "$ref": "#/entities/HerRecord" },
       "description": "Strictly private, isolated RAZABERRY HER menstrual & wellness records."
     },
+    "/users/{userId}/quick_captures/{captureId}": {
+      "schema": { "$ref": "#/entities/QuickCaptureItem" },
+      "description": "Owner-only quick capture intake log with idempotency deduplication."
+    },
+    "/users/{userId}/focus_sessions/{sessionId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only Focus Studio sessions with actual focused vs elapsed duration and evidence-gated XP."
+    },
+    "/users/{userId}/vault_folders/{folderId}": {
+      "schema": { "type": "object" },
+      "description": "Strictly private Knowledge Vault folders."
+    },
+    "/users/{userId}/vault_items/{itemId}": {
+      "schema": { "type": "object" },
+      "description": "Strictly private Knowledge Vault notes, document refs, and opt-in AI summaries."
+    },
+    "/users/{userId}/dashboard_layouts/{layoutId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only saved Command Centre widget layouts."
+    },
+    "/users/{userId}/finance_transactions/{txId}": {
+      "schema": { "type": "object" },
+      "description": "Strictly private Personal Finance entries separating REAL_LOG from SANDBOX_LAB."
+    },
+    "/users/{userId}/finance_budgets/{budgetId}": {
+      "schema": { "type": "object" },
+      "description": "Strictly private monthly category budgets."
+    },
+    "/users/{userId}/finance_goals/{goalId}": {
+      "schema": { "type": "object" },
+      "description": "Strictly private savings goals."
+    },
+    "/users/{userId}/automation_rules/{ruleId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only IF-CONDITION-THEN Automation Lab rules."
+    },
+    "/users/{userId}/automation_logs/{logId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only idempotent Automation Lab execution history with undo state."
+    },
+    "/users/{userId}/blocked_users/{blockedId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only blocked user list."
+    },
+    "/users/{userId}/device_sessions/{sessionId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only active device session records with revoke flags."
+    },
+    "/users/{userId}/security_events/{eventId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only security audit events."
+    },
+    "/users/{userId}/ai_memory_settings/{docId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only AI context and memory permission preferences."
+    },
+    "/users/{userId}/wellbeing_settings/{docId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only Digital Wellbeing opt-in settings and screen goals."
+    },
+    "/users/{userId}/unified_tasks/{taskId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only unified academic, professional, and personal tasks with priority scores, provenance, and AI scheduling slots."
+    },
+    "/users/{userId}/integration_states/{providerKey}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only honest connection statuses and import counts for external schedule providers."
+    },
+    "/users/{userId}/smart_notifications/{notifId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only categorized notification inbox items with snooze, read, and dismiss flags."
+    },
+    "/users/{userId}/exam_prep_plans/{planId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only exam syllabus chapters, important questions, materials, and revision tracking."
+    },
+    "/users/{userId}/productivity_patterns/{docId}": {
+      "schema": { "type": "object" },
+      "description": "Owner-only opt-in productivity learning preferences and completion duration ratios."
+    },
     "/public_profiles/{userId}": {
       "schema": { "$ref": "#/entities/PublicProfile" },
       "description": "Public non-PII, non-HER discovery and leaderboard profile."
@@ -423,6 +524,14 @@
     "/community_posts/{postId}": {
       "schema": { "$ref": "#/entities/CommunityPost" },
       "description": "Community accountability feed posts with visibility controls."
+    },
+    "/connect_groups/{groupId}": {
+      "schema": { "type": "object" },
+      "description": "Member-only private study groups, projects, challenges, and events with leave revocation."
+    },
+    "/moderation_reports/{reportId}": {
+      "schema": { "type": "object" },
+      "description": "Write-only moderation reports submitted by signed-in users."
     }
   }
 }

@@ -1,6 +1,6 @@
 workflows:
   android-native-debug:
-    name: Native Android (debug)
+    name: Native Android (debug APK)
     max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
@@ -26,9 +26,36 @@ workflows:
               exit 1
             fi
           fi
-      - name: Build Android debug APK
+      - name: Verify unit tests & build debug APK
         script: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug
     artifacts:
-      - app/build/outputs/**/*.apk
+      - app/build/outputs/apk/debug/app-debug.apk
+      - app/build/reports/tests/testDebugUnitTest/**/*
+
+  android-native-release:
+    name: Native Android (signed release APK & AAB)
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      java: 21
+      # Provide KEYSTORE_PATH, STORE_PASSWORD, and KEY_PASSWORD in Codemagic Environment Variables.
+      # Key alias expected by app/build.gradle.kts signingConfigs.release: "upload"
+    scripts:
+      - name: Set Android SDK location
+        script: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+      - name: Verify release signing environment
+        script: |
+          test -n "${KEYSTORE_PATH:-}" || { echo "Missing KEYSTORE_PATH secret" >&2; exit 1; }
+          test -f "$KEYSTORE_PATH" || { echo "Keystore file not found at KEYSTORE_PATH" >&2; exit 1; }
+          test -n "${STORE_PASSWORD:-}" || { echo "Missing STORE_PASSWORD secret" >&2; exit 1; }
+          test -n "${KEY_PASSWORD:-}" || { echo "Missing KEY_PASSWORD secret" >&2; exit 1; }
+      - name: Verify tests & build release APK + AAB
+        script: |
+          chmod +x ./gradlew
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease
+    artifacts:
+      - app/build/outputs/apk/release/*.apk
+      - app/build/outputs/bundle/release/*.aab

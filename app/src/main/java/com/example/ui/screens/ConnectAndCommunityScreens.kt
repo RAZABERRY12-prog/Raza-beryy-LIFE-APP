@@ -17,13 +17,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -73,7 +73,8 @@ fun FriendsConnectScreen(
     onUpdatePrivacy: (Boolean, Boolean, Boolean, Boolean, Boolean, Boolean, Boolean, Boolean, String, Boolean) -> Unit,
     onProposeActivity: (String, String, String, Int, Int, String, String, String) -> Unit,
     onRespondSharedActivity: (SharedActivity, Boolean) -> Unit,
-    onToast: (String) -> Unit
+    onToast: (String) -> Unit,
+    extraGroupsSlot: (@Composable () -> Unit)? = null
 ) {
     val clipboard = LocalClipboardManager.current
     var selectedTab by remember { mutableStateOf("Connect & Compare") }
@@ -388,7 +389,7 @@ fun FriendsConnectScreen(
                 SectionCard(
                     title = "Compare Schedules Side-by-Side",
                     subtitle = "You in #F97316 Orange vs Friend in #3B82F6 Blue + Live 'Now' Line",
-                    icon = Icons.Default.CompareArrows
+                    icon = Icons.AutoMirrored.Filled.CompareArrows
                 ) {
                     if (state.friendships.isEmpty()) {
                         Text("Accept or send a friend request first to compare schedules side-by-side.", style = MaterialTheme.typography.bodySmall)
@@ -713,6 +714,7 @@ fun FriendsConnectScreen(
                 }
             }
         }
+        extraGroupsSlot?.invoke()
     }
 }
 
@@ -793,7 +795,7 @@ fun CommunityScreen(
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
-                Icon(Icons.Default.Send, contentDescription = null)
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text("Post (${visibility.label})")
             }

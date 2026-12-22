@@ -1,19 +1,21 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
--->
+<?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <!-- Exclude Keystore-encrypted local caches & device-specific security prefs.
+             Cloud restore is handled via Firebase Firestore and user-exported SAF backups. -->
+        <exclude domain="database" path="razaberry_lifeos_offline.db" />
+        <exclude domain="database" path="razaberry_lifeos_offline.db-shm" />
+        <exclude domain="database" path="razaberry_lifeos_offline.db-wal" />
+        <exclude domain="sharedpref" path="razaberry_security_prefs.xml" />
+        <exclude domain="sharedpref" path="razaberry_connector_tokens.xml" />
+        <exclude domain="file" path="encrypted_backups/" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="database" path="razaberry_lifeos_offline.db" />
+        <exclude domain="database" path="razaberry_lifeos_offline.db-shm" />
+        <exclude domain="database" path="razaberry_lifeos_offline.db-wal" />
+        <exclude domain="sharedpref" path="razaberry_security_prefs.xml" />
+        <exclude domain="sharedpref" path="razaberry_connector_tokens.xml" />
+        <exclude domain="file" path="encrypted_backups/" />
     </device-transfer>
-    -->
 </data-extraction-rules>

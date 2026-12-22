@@ -97,7 +97,8 @@ fun DashboardScreen(
     onPublishSharePost: (String) -> Unit,
     onToggleFriendView: (Boolean) -> Unit,
     onCopyInvite: (String) -> Unit,
-    onLogHerQuick: () -> Unit
+    onLogHerQuick: () -> Unit,
+    commandCentreSlot: (@Composable () -> Unit)? = null
 ) {
     var showShareModal by remember { mutableStateOf(false) }
 
@@ -136,6 +137,9 @@ fun DashboardScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Universal Command Centre (when mounted by MainActivity)
+        commandCentreSlot?.invoke()
+
         // Global Dashboard Header
         Surface(
             color = MaterialTheme.colorScheme.surface,

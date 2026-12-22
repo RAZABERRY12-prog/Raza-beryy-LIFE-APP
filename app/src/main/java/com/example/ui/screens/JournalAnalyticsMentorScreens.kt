@@ -21,7 +21,7 @@ import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.RecordVoiceOver
@@ -190,7 +190,7 @@ fun JournalScreen(
             ) { Text("Save 8-Field Ethical & Steelman Entry") }
         }
 
-        SectionCard("Reading & Knowledge Journal", "Non-textbook synthesis & key takeaways", icon = Icons.Default.MenuBook) {
+        SectionCard("Reading & Knowledge Journal", "Non-textbook synthesis & key takeaways", icon = Icons.AutoMirrored.Filled.MenuBook) {
             OutlinedTextField(value = bookTitle, onValueChange = { bookTitle = it }, label = { Text("Book / Essay Title") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = bookNotes, onValueChange = { bookNotes = it }, label = { Text("Cornell takeaways & action link") }, minLines = 2, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(6.dp))
@@ -212,7 +212,10 @@ fun JournalScreen(
 fun AnalyticsScreen(
     state: LifeOsUiState,
     onRecordEvidence: (String, String, String, Int, Boolean, String) -> Unit,
-    onSaveWorksheet: (String, String, String) -> Unit
+    onSaveWorksheet: (String, String, String) -> Unit,
+    focusSessions: List<com.example.data.model.FocusSession> = emptyList(),
+    transactions: List<com.example.data.model.FinanceTransaction> = emptyList(),
+    screenMinutesLogged: Int = 0
 ) {
     var selectedDim by remember { mutableStateOf(HandbookCatalog.twelveDimensions.first()) }
     var skillName by remember { mutableStateOf("") }
@@ -231,6 +234,49 @@ fun AnalyticsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        var windowDays by remember { mutableIntStateOf(7) }
+        val nineMetrics = remember(state.scheduleBlocks, state.workouts, state.revisions, focusSessions, state.haradaCells, state.resolutions, transactions, state.skillEvidence, screenMinutesLogged, state.selectedDate, windowDays) {
+            com.example.core.InsightsEngine.buildNineCategoryMetrics(
+                blocks = state.scheduleBlocks,
+                workouts = state.workouts,
+                revisions = state.revisions,
+                focusSessions = focusSessions,
+                haradaCells = state.haradaCells,
+                resolutions = state.resolutions,
+                transactions = transactions,
+                skillEvidence = state.skillEvidence,
+                screenMinutesLogged = screenMinutesLogged,
+                anchorDate = state.selectedDate,
+                daysWindow = windowDays,
+                haradaCheckParser = com.example.ui.LifeOsViewModel::parseChecksMap
+            )
+        }
+        SectionCard(
+            title = "9-Category Traceable Insights",
+            subtitle = "Zero fabricated data — each metric shows its exact source collection"
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(1 to "1d", 7 to "7d", 30 to "30d", 365 to "1y").forEach { (days, lbl) ->
+                    FilterChip(
+                        selected = windowDays == days,
+                        onClick = { windowDays = days },
+                        label = { Text(lbl) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            nineMetrics.forEach { m ->
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(m.category, style = MaterialTheme.typography.bodySmall)
+                        Text("Source: ${m.evidenceSource}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(m.valueLabel, style = MaterialTheme.typography.labelSmall, color = if (m.sufficientData) MintSuccess else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
         SectionCard(
             title = "12 Development Dimensions (No Single 'Life Score')",
             subtitle = "Momentum 14d: ${"%.1f".format(state.momentum14Day)} • Weekly Consistency: ${(state.weeklyConsistency * 100).toInt()}%",

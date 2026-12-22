@@ -83,8 +83,7 @@ fun HaradaHabitsScreen(
         (0 until count).map { base.minusDays(it.toLong()).toString() }.reversed()
     }
 
-    if (editingCell != null) {
-        val target = editingCell!!
+    editingCell?.let { target ->
         var title by remember(target) { mutableStateOf(target.title) }
         var fallback by remember(target) { mutableStateOf(target.fallback2Min) }
         AlertDialog(
